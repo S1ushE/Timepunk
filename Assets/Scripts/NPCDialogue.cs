@@ -7,7 +7,6 @@ using System.Collections.Generic;
 public class NPCDialogue : MonoBehaviour
 {
     [Header("Dialogue List")]
-
     [TextArea(2, 5)]
     public List<string> dialogueLines = new List<string>()
     {
@@ -17,30 +16,24 @@ public class NPCDialogue : MonoBehaviour
     };
 
     [Header("Player Settings")]
-
     public Transform player;
     public float interactionDistance = 4f;
 
     [Header("Click Settings")]
-
     public float clickCooldown = 0.5f;
+    public Camera playerCamera;
 
     [Header("Auto Hide Settings")]
-
     public bool autoHideDialogue = true;
     public float dialogueDisplayTime = 5f;
 
     [Header("Dialogue Display")]
-
     public GameObject dialogueObject;
     public TMP_Text dialogueText;
 
     [Header("Position Settings")]
-
     public Vector3 dialogueOffset = new Vector3(0, 1.8f, 1.2f);
     public bool facePlayer = false;
-
-    // Private variables
 
     private int currentLine = 0;
     private bool dialogueActive = false;
@@ -49,10 +42,11 @@ public class NPCDialogue : MonoBehaviour
 
     void Start()
     {
+        if (playerCamera == null)
+            playerCamera = Camera.main;
+
         if (dialogueObject != null)
-        {
             dialogueObject.SetActive(false);
-        }
     }
 
     void Update()
@@ -65,21 +59,15 @@ public class NPCDialogue : MonoBehaviour
             transform.position
         );
 
-        // Close dialogue if player walks away
-
         if (distance > interactionDistance)
         {
             CloseDialogue();
             return;
         }
 
-        // Update dialogue position
-
         if (dialogueActive)
         {
             UpdateDialoguePosition();
-
-            // Automatic dialogue disappearance
 
             if (autoHideDialogue)
             {
@@ -93,27 +81,44 @@ public class NPCDialogue : MonoBehaviour
             }
         }
 
-        // Detect left mouse click using New Input System
-
         if (Mouse.current != null &&
             Mouse.current.leftButton.wasPressedThisFrame)
         {
-            // Click cooldown
-
             if (Time.time < nextClickTime)
                 return;
 
-            nextClickTime = Time.time + clickCooldown;
+            if (playerCamera == null)
+                return;
 
-            // Start or advance dialogue
+            Ray ray = playerCamera.ScreenPointToRay(
+                Mouse.current.position.ReadValue()
+            );
 
-            if (!dialogueActive)
-            {
-                StartDialogue();
-            }
-            else
-            {
-                NextDialogue();
+            if (Physics.Raycast(ray, out RaycastHit hit, 100f))
+{
+    Debug.Log("I clicked: " + hit.collider.name);
+
+    NPCDialogue clickedNPC =
+        hit.collider.GetComponentInParent<NPCDialogue>();
+
+    if (clickedNPC == null)
+    {
+        Debug.Log("This object has no NPCDialogue component in its parents!");
+    }
+    else
+    {
+        Debug.Log("NPC detected: " + clickedNPC.name);
+    }
+
+                if (clickedNPC == this)
+                {
+                    nextClickTime = Time.time + clickCooldown;
+
+                    if (!dialogueActive)
+                        StartDialogue();
+                    else
+                        NextDialogue();
+                }
             }
         }
     }
@@ -125,9 +130,6 @@ public class NPCDialogue : MonoBehaviour
 
         dialogueActive = true;
         currentLine = 0;
-
-        // Start automatic hide timer
-
         dialogueTimer = dialogueDisplayTime;
 
         dialogueObject.SetActive(true);
@@ -140,37 +142,25 @@ public class NPCDialogue : MonoBehaviour
     {
         currentLine++;
 
-        // Close after final dialogue line
-
         if (currentLine >= dialogueLines.Count)
         {
             CloseDialogue();
             return;
         }
 
-        // Reset automatic hide timer
-
         dialogueTimer = dialogueDisplayTime;
-
         DisplayDialogue();
     }
 
     void DisplayDialogue()
     {
         if (dialogueText != null)
-        {
             dialogueText.text = dialogueLines[currentLine];
-        }
     }
 
     void UpdateDialoguePosition()
     {
-        // Position dialogue in front of NPC
-
-        dialogueObject.transform.position =
-            transform.TransformPoint(dialogueOffset);
-
-        // Optional: Rotate towards player
+       dialogueObject.transform.localPosition = Vector3.zero;
 
         if (facePlayer)
         {
@@ -192,8 +182,6 @@ public class NPCDialogue : MonoBehaviour
         dialogueTimer = 0f;
 
         if (dialogueObject != null)
-        {
             dialogueObject.SetActive(false);
-        }
     }
 }
